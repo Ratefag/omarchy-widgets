@@ -1,0 +1,812 @@
+app "Backupol" {
+  // Бэкап и восстановление настроек Linux на этом телефоне: конфигов, виджетов, стиля и раскладки.
+  // Работает по нажатию: создать, вернуть, проверить. Само ничего не запускает и в интернет не ходит.
+  // Текст — в strings: приложение говорит на языке телефона (en — запасной).
+  meta {
+    owl: 17
+    description: "Backupol: secure local backup and restore of Linux settings, with private storage and path checks"
+    version: "2.4"
+    license: "MIT"
+    category: "system"
+  }
+  title: str.title
+  icon: """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+    <defs>
+      <radialGradient id="t" cx="0.5" cy="0.42" r="0.65">
+        <stop offset="0" stop-color="#241352"/>
+        <stop offset="0.55" stop-color="#120A28"/>
+        <stop offset="1" stop-color="#07040F"/>
+      </radialGradient>
+      <linearGradient id="k" gradientUnits="userSpaceOnUse" x1="128" y1="40" x2="128" y2="220">
+        <stop offset="0" stop-color="#EFE8FC"/>
+        <stop offset="0.45" stop-color="#C9ACFA"/>
+        <stop offset="1" stop-color="#9B3DFB"/>
+      </linearGradient>
+    </defs>
+    <rect width="256" height="256" rx="56" fill="url(#t)"/>
+    <path d="M 49.7 111.4 A 80 80 0 1 0 103.3 51.9" fill="none" stroke="url(#k)" stroke-width="18"/>
+    <path d="M 99.0 32.3 L 79.5 58.7 L 111.4 70.3 Z" fill="url(#k)"/>
+    <ellipse cx="128" cy="104" rx="44" ry="12" fill="url(#k)"/>
+    <ellipse cx="128" cy="139" rx="44" ry="12" fill="url(#k)"/>
+    <ellipse cx="128" cy="174" rx="44" ry="12" fill="url(#k)"/>
+  </svg>"""
+
+  requires { pacman: ["jq", "zstd", "python3"] }
+
+  strings {
+    en {
+      title: "settings backup"
+      heading: "Linux settings"
+      sub: "what you set up: configs, widgets, style, layout"
+      backups: "backups"
+      last: "last"
+      used: "used"
+      free: f => "${f} free"
+      create: "make a backup"
+      modeNew: "a new archive in Download/sysbackups"
+      modeEtc: "together with /etc: fonts and locale"
+      etc: "together with /etc: fonts and locale"
+      starting: "starting…"
+      phaseCreate: "making a backup"
+      phaseRestore: "restoring: saving the current settings first"
+      phaseVerify: "checking the archive"
+      phaseWidgets: "checking the widgets"
+      phasePrune: "removing old backups"
+      phaseDelete: "deleting the backup"
+      kindCreate: "backup"
+      kindRestore: "restore"
+      kindVerify: "archive check"
+      kindWidgets: "widget check"
+      kindPrune: "cleanup"
+      kindDelete: "deleting"
+      kindJob: "job"
+      windowNote: "You can close this window: the job keeps going and finishes on its own."
+      doneCreate: n => "made ${n}"
+      doneRestore: n => "restored from ${n}"
+      doneVerify: n => "archive is fine: ${n}"
+      doneWidgets: (all, bad, warn) => "widgets: ${all}" + (bad == 0 ? ", all compile" : ", broken: ${bad}") + (warn > 0 ? ", with warnings: ${warn}" : "")
+      donePrune: (del, left) => del == 0 ? "nothing to clean up, left: ${left}" : "removed: ${del}, left: ${left}"
+      doneDelete: n => "deleted ${n}"
+      interrupted: "the job was interrupted"
+      failed: "that didn't work"
+      details: "details: "
+      done: ": done"
+      error: ": failed"
+      refresh: "refresh"
+      reading: "reading the folder…"
+      noBackups: "no backups yet"
+      noBackupsHint: "The first one appears when you tap “make a backup”."
+      auto: "auto"
+      widgetsCount: k => "widgets: ${k}"
+      restore: "restore"
+      verify: "check"
+      share: "share"
+      confirmRestore: "Replace the current settings with this backup? The current ones are saved as a “before-restore” backup first."
+      confirmRestoreEtc: " This backup contains /etc. System config (/etc) is NOT restored by default. Enable the /etc toggle below only if you understand the risk."
+      confirmDelete: "Delete this backup? The archive and its checks are gone for good."
+      yesRestore: "yes, restore"
+      yesDelete: "yes, delete"
+      cancel: "cancel"
+      keepNewest: "keep the newest"
+      pruneNote: "The rest are deleted together with their checks. Deleted backups can't be brought back."
+      delete: "delete"
+      checkWidgets: "check widgets"
+      cleanUp: "clean up"
+      restoreEtc: "Also restore /etc (risky)"
+      restoreEtcWarn: "Restores only allowlisted /etc files. Can affect system behavior."
+      modeSafe: "safe mode: secrets excluded"
+      folder: "folder"
+      footer: "Nothing runs by itself: a backup only when you tap. Archives are stored in private app storage (not Downloads). Use “share” to export."
+    }
+    ru {
+      title: "бэкап настроек"
+      heading: "настройки Linux"
+      sub: "то, что ты настроил: конфиги, виджеты, стиль, раскладка"
+      backups: "бэкапов"
+      last: "последний"
+      used: "занято"
+      free: f => "свободно ${f}"
+      create: "создать бэкап"
+      modeNew: "новый архив в Download/sysbackups"
+      modeEtc: "вместе с /etc: шрифты и локаль"
+      etc: "вместе с /etc: шрифты и локаль"
+      starting: "запускаю…"
+      phaseCreate: "делаю бэкап"
+      phaseRestore: "восстанавливаю: сначала сохраню текущее"
+      phaseVerify: "проверяю архив"
+      phaseWidgets: "проверяю виджеты"
+      phasePrune: "чищу старые бэкапы"
+      phaseDelete: "удаляю бэкап"
+      kindCreate: "бэкап"
+      kindRestore: "восстановление"
+      kindVerify: "проверка архива"
+      kindWidgets: "проверка виджетов"
+      kindPrune: "чистка"
+      kindDelete: "удаление"
+      kindJob: "работа"
+      windowNote: "Окно можно закрыть: работа продолжится и закончится сама."
+      doneCreate: n => "создан ${n}"
+      doneRestore: n => "восстановлено из ${n}"
+      doneVerify: n => "архив в порядке: ${n}"
+      doneWidgets: (all, bad, warn) => "виджетов: ${all}" + (bad == 0 ? ", все собираются" : ", не собираются: ${bad}") + (warn > 0 ? ", с замечаниями: ${warn}" : "")
+      donePrune: (del, left) => del == 0 ? "чистить нечего, осталось: ${left}" : "удалено: ${del}, осталось: ${left}"
+      doneDelete: n => "удалён ${n}"
+      interrupted: "работа прервалась"
+      failed: "не вышло"
+      details: "подробности: "
+      done: ": готово"
+      error: ": ошибка"
+      refresh: "обновить"
+      reading: "читаю папку…"
+      noBackups: "бэкапов пока нет"
+      noBackupsHint: "Первый появится, когда нажмёшь «создать бэкап»."
+      auto: "авто"
+      widgetsCount: k => "виджетов: ${k}"
+      restore: "вернуть"
+      verify: "проверить"
+      share: "отправить"
+      confirmRestore: "Заменить текущие настройки на этот бэкап? Перед этим текущие сохранятся отдельным бэкапом «before-restore»."
+      confirmRestoreEtc: " В нём есть /etc. Системные настройки (/etc) по умолчанию НЕ восстанавливаются. Включи переключатель /etc ниже только если понимаешь риск."
+      confirmDelete: "Удалить этот бэкап? Архив и его проверка исчезнут, вернуть уже не получится."
+      yesRestore: "да, вернуть"
+      yesDelete: "да, удалить"
+      cancel: "отмена"
+      keepNewest: "оставить самых новых"
+      pruneNote: "Остальные бэкапы удалю вместе с их проверками. Вернуть удалённое будет нельзя."
+      delete: "удалить"
+      checkWidgets: "проверить виджеты"
+      cleanUp: "почистить"
+      restoreEtc: "Также восстановить /etc (рискованно)"
+      restoreEtcWarn: "Только разрешённые файлы /etc. Может повлиять на систему."
+      modeSafe: "безопасный режим: секреты исключены"
+      folder: "папка"
+      footer: "Само ничего не запускается: бэкап — только по нажатию. Архивы хранятся в приватном хранилище (не в Downloads). Для передачи нажми «отправить»."
+    }
+    de {
+      title: "Einstellungen sichern"
+      heading: "Linux-Einstellungen"
+      sub: "was du eingestellt hast: Konfigs, Widgets, Stil, Layout"
+      backups: "Sicherungen"
+      last: "letzte"
+      used: "belegt"
+      free: f => "${f} frei"
+      create: "Sicherung erstellen"
+      modeNew: "ein neues Archiv in Download/sysbackups"
+      modeEtc: "zusammen mit /etc: Schriften und Sprache"
+      etc: "zusammen mit /etc: Schriften und Sprache"
+      starting: "starte…"
+      phaseCreate: "sichere"
+      phaseRestore: "stelle wieder her: sichere zuerst das Aktuelle"
+      phaseVerify: "prüfe das Archiv"
+      phaseWidgets: "prüfe die Widgets"
+      phasePrune: "lösche alte Sicherungen"
+      phaseDelete: "lösche die Sicherung"
+      kindCreate: "Sicherung"
+      kindRestore: "Wiederherstellung"
+      kindVerify: "Archivprüfung"
+      kindWidgets: "Widget-Prüfung"
+      kindPrune: "Aufräumen"
+      kindDelete: "Löschen"
+      kindJob: "Auftrag"
+      windowNote: "Du kannst das Fenster schließen: der Auftrag läuft weiter und endet von selbst."
+      doneCreate: n => "${n} erstellt"
+      doneRestore: n => "aus ${n} wiederhergestellt"
+      doneVerify: n => "Archiv ist in Ordnung: ${n}"
+      doneWidgets: (all, bad, warn) => "Widgets: ${all}" + (bad == 0 ? ", alle kompilieren" : ", kaputt: ${bad}") + (warn > 0 ? ", mit Hinweisen: ${warn}" : "")
+      donePrune: (del, left) => del == 0 ? "nichts aufzuräumen, übrig: ${left}" : "gelöscht: ${del}, übrig: ${left}"
+      doneDelete: n => "${n} gelöscht"
+      interrupted: "der Auftrag wurde unterbrochen"
+      failed: "das hat nicht geklappt"
+      details: "Details: "
+      done: ": fertig"
+      error: ": Fehler"
+      refresh: "aktualisieren"
+      reading: "lese den Ordner…"
+      noBackups: "noch keine Sicherungen"
+      noBackupsHint: "Die erste erscheint, wenn du «Sicherung erstellen» tippst."
+      auto: "auto"
+      widgetsCount: k => "Widgets: ${k}"
+      restore: "zurückholen"
+      verify: "prüfen"
+      share: "teilen"
+      confirmRestore: "Die aktuellen Einstellungen durch diese Sicherung ersetzen? Vorher werden die aktuellen als Sicherung «before-restore» gespeichert."
+      confirmRestoreEtc: " Enthält /etc. Systemkonfiguration (/etc) wird standardmäßig NICHT wiederhergestellt. Aktiviere den /etc-Schalter unten nur bei bewusstem Risiko."
+      confirmDelete: "Diese Sicherung löschen? Das Archiv und seine Prüfungen sind dann weg, zurückholen geht nicht."
+      yesRestore: "ja, zurückholen"
+      yesDelete: "ja, löschen"
+      cancel: "abbrechen"
+      keepNewest: "die neuesten behalten"
+      pruneNote: "Die übrigen werden samt ihren Prüfungen gelöscht. Gelöschte Sicherungen lassen sich nicht zurückholen."
+      delete: "löschen"
+      checkWidgets: "Widgets prüfen"
+      cleanUp: "aufräumen"
+      restoreEtc: "Auch /etc wiederherstellen (riskant)"
+      restoreEtcWarn: "Nur erlaubte /etc-Dateien. Kann das System beeinflussen."
+      modeSafe: "Sicherer Modus: Geheimnisse ausgeschlossen"
+      folder: "Ordner"
+      footer: "Nichts läuft von selbst: eine Sicherung nur auf Tippen. Archive liegen im privaten Speicher (nicht in Downloads). Zum Teilen «teilen» nutzen."
+    }
+    es {
+      title: "copia de ajustes"
+      heading: "ajustes de Linux"
+      sub: "lo que configuraste: ajustes, widgets, estilo, diseño"
+      backups: "copias"
+      last: "última"
+      used: "ocupado"
+      free: f => "libres ${f}"
+      create: "crear copia"
+      modeNew: "un archivo nuevo en Download/sysbackups"
+      modeEtc: "junto con /etc: fuentes e idioma"
+      etc: "junto con /etc: fuentes e idioma"
+      starting: "empezando…"
+      phaseCreate: "haciendo la copia"
+      phaseRestore: "restaurando: primero guardo lo actual"
+      phaseVerify: "comprobando el archivo"
+      phaseWidgets: "comprobando los widgets"
+      phasePrune: "borrando copias viejas"
+      phaseDelete: "borrando la copia"
+      kindCreate: "copia"
+      kindRestore: "restauración"
+      kindVerify: "comprobación del archivo"
+      kindWidgets: "comprobación de widgets"
+      kindPrune: "limpieza"
+      kindDelete: "borrado"
+      kindJob: "trabajo"
+      windowNote: "Puedes cerrar esta ventana: el trabajo sigue y termina solo."
+      doneCreate: n => "creada ${n}"
+      doneRestore: n => "restaurado desde ${n}"
+      doneVerify: n => "el archivo está bien: ${n}"
+      doneWidgets: (all, bad, warn) => "widgets: ${all}" + (bad == 0 ? ", todos compilan" : ", rotos: ${bad}") + (warn > 0 ? ", con avisos: ${warn}" : "")
+      donePrune: (del, left) => del == 0 ? "nada que limpiar, quedan: ${left}" : "borradas: ${del}, quedan: ${left}"
+      doneDelete: n => "borrada ${n}"
+      interrupted: "el trabajo se interrumpió"
+      failed: "no salió"
+      details: "detalles: "
+      done: ": hecho"
+      error: ": error"
+      refresh: "actualizar"
+      reading: "leyendo la carpeta…"
+      noBackups: "todavía no hay copias"
+      noBackupsHint: "La primera aparece cuando tocas «crear copia»."
+      auto: "auto"
+      widgetsCount: k => "widgets: ${k}"
+      restore: "restaurar"
+      verify: "comprobar"
+      share: "enviar"
+      confirmRestore: "¿Reemplazar los ajustes actuales por esta copia? Antes se guardan los actuales en una copia «before-restore»."
+      confirmRestoreEtc: " Incluye /etc. La configuración del sistema (/etc) NO se restaura por defecto. Activa /etc abajo solo si entiendes el riesgo."
+      confirmDelete: "¿Borrar esta copia? El archivo y sus comprobaciones desaparecen, no se puede recuperar."
+      yesRestore: "sí, restaurar"
+      yesDelete: "sí, borrar"
+      cancel: "cancelar"
+      keepNewest: "conservar las más nuevas"
+      pruneNote: "Las demás se borran junto con sus comprobaciones. Una copia borrada no se puede recuperar."
+      delete: "borrar"
+      checkWidgets: "comprobar widgets"
+      cleanUp: "limpiar"
+      restoreEtc: "Restaurar también /etc (riesgoso)"
+      restoreEtcWarn: "Solo archivos /etc permitidos. Puede afectar al sistema."
+      modeSafe: "modo seguro: secretos excluidos"
+      folder: "carpeta"
+      footer: "Nada se ejecuta solo: la copia solo al tocar. Los archivos se guardan en almacenamiento privado (no en Downloads). Usa «enviar» para exportar."
+    }
+    fr {
+      title: "sauvegarde des réglages"
+      heading: "réglages de Linux"
+      sub: "ce que tu as réglé : configs, widgets, style, disposition"
+      backups: "sauvegardes"
+      last: "dernière"
+      used: "occupé"
+      free: f => "${f} libres"
+      create: "créer une sauvegarde"
+      modeNew: "une nouvelle archive dans Download/sysbackups"
+      modeEtc: "avec /etc : polices et langue"
+      etc: "avec /etc : polices et langue"
+      starting: "je démarre…"
+      phaseCreate: "je sauvegarde"
+      phaseRestore: "je restaure : je garde d'abord l'actuel"
+      phaseVerify: "je vérifie l'archive"
+      phaseWidgets: "je vérifie les widgets"
+      phasePrune: "je supprime les vieilles sauvegardes"
+      phaseDelete: "je supprime la sauvegarde"
+      kindCreate: "sauvegarde"
+      kindRestore: "restauration"
+      kindVerify: "vérification de l'archive"
+      kindWidgets: "vérification des widgets"
+      kindPrune: "nettoyage"
+      kindDelete: "suppression"
+      kindJob: "travail"
+      windowNote: "Tu peux fermer cette fenêtre : le travail continue et finit tout seul."
+      doneCreate: n => "${n} créée"
+      doneRestore: n => "restauré depuis ${n}"
+      doneVerify: n => "l'archive est bonne : ${n}"
+      doneWidgets: (all, bad, warn) => "widgets : ${all}" + (bad == 0 ? ", tous compilent" : ", cassés : ${bad}") + (warn > 0 ? ", avec remarques : ${warn}" : "")
+      donePrune: (del, left) => del == 0 ? "rien à nettoyer, restent : ${left}" : "supprimées : ${del}, restent : ${left}"
+      doneDelete: n => "${n} supprimée"
+      interrupted: "le travail a été interrompu"
+      failed: "ça n'a pas marché"
+      details: "détails : "
+      done: " : fini"
+      error: " : échec"
+      refresh: "actualiser"
+      reading: "je lis le dossier…"
+      noBackups: "pas encore de sauvegardes"
+      noBackupsHint: "La première apparaît quand tu touches « créer une sauvegarde »."
+      auto: "auto"
+      widgetsCount: k => "widgets : ${k}"
+      restore: "restaurer"
+      verify: "vérifier"
+      share: "envoyer"
+      confirmRestore: "Remplacer les réglages actuels par cette sauvegarde ? Les actuels sont d'abord gardés dans une sauvegarde « before-restore »."
+      confirmRestoreEtc: " Elle contient /etc. La config système (/etc) n'est PAS restaurée par défaut. Active /etc ci-dessous seulement si tu comprends le risque."
+      confirmDelete: "Supprimer cette sauvegarde ? L'archive et ses vérifications disparaissent, on ne peut pas la récupérer."
+      yesRestore: "oui, restaurer"
+      yesDelete: "oui, supprimer"
+      cancel: "annuler"
+      keepNewest: "garder les plus récentes"
+      pruneNote: "Les autres sont supprimées avec leurs vérifications. Une sauvegarde supprimée ne revient pas."
+      delete: "supprimer"
+      checkWidgets: "vérifier les widgets"
+      cleanUp: "nettoyer"
+      restoreEtc: "Restaurer aussi /etc (risqué)"
+      restoreEtcWarn: "Seulement les fichiers /etc autorisés. Peut affecter le système."
+      modeSafe: "mode sûr : secrets exclus"
+      folder: "dossier"
+      footer: "Rien ne tourne tout seul : une sauvegarde seulement au toucher. Les archives sont dans le stockage privé (pas dans Downloads). Utilise « envoyer » pour exporter."
+    }
+    pt {
+      title: "backup dos ajustes"
+      heading: "ajustes do Linux"
+      sub: "o que você configurou: configs, widgets, estilo, layout"
+      backups: "backups"
+      last: "último"
+      used: "ocupado"
+      free: f => "${f} livres"
+      create: "criar backup"
+      modeNew: "um arquivo novo em Download/sysbackups"
+      modeEtc: "junto com /etc: fontes e idioma"
+      etc: "junto com /etc: fontes e idioma"
+      starting: "começando…"
+      phaseCreate: "fazendo o backup"
+      phaseRestore: "restaurando: antes salvo o atual"
+      phaseVerify: "conferindo o arquivo"
+      phaseWidgets: "conferindo os widgets"
+      phasePrune: "apagando backups antigos"
+      phaseDelete: "apagando o backup"
+      kindCreate: "backup"
+      kindRestore: "restauração"
+      kindVerify: "conferência do arquivo"
+      kindWidgets: "conferência dos widgets"
+      kindPrune: "limpeza"
+      kindDelete: "exclusão"
+      kindJob: "trabalho"
+      windowNote: "Pode fechar esta janela: o trabalho continua e termina sozinho."
+      doneCreate: n => "${n} criado"
+      doneRestore: n => "restaurado de ${n}"
+      doneVerify: n => "o arquivo está bom: ${n}"
+      doneWidgets: (all, bad, warn) => "widgets: ${all}" + (bad == 0 ? ", todos compilam" : ", quebrados: ${bad}") + (warn > 0 ? ", com avisos: ${warn}" : "")
+      donePrune: (del, left) => del == 0 ? "nada para limpar, restam: ${left}" : "apagados: ${del}, restam: ${left}"
+      doneDelete: n => "${n} apagado"
+      interrupted: "o trabalho foi interrompido"
+      failed: "não deu certo"
+      details: "detalhes: "
+      done: ": pronto"
+      error: ": erro"
+      refresh: "atualizar"
+      reading: "lendo a pasta…"
+      noBackups: "ainda não há backups"
+      noBackupsHint: "O primeiro aparece quando você toca em «criar backup»."
+      auto: "auto"
+      widgetsCount: k => "widgets: ${k}"
+      restore: "restaurar"
+      verify: "conferir"
+      share: "enviar"
+      confirmRestore: "Trocar os ajustes atuais por este backup? Antes, os atuais são salvos num backup «before-restore»."
+      confirmRestoreEtc: " Ele tem /etc. A config do sistema (/etc) NÃO é restaurada por padrão. Ative /etc abaixo só se entender o risco."
+      confirmDelete: "Apagar este backup? O arquivo e suas conferências somem, não dá para recuperar."
+      yesRestore: "sim, restaurar"
+      yesDelete: "sim, apagar"
+      cancel: "cancelar"
+      keepNewest: "manter os mais novos"
+      pruneNote: "Os outros são apagados junto com suas conferências. Backup apagado não volta."
+      delete: "apagar"
+      checkWidgets: "conferir widgets"
+      cleanUp: "limpar"
+      restoreEtc: "Restaurar também /etc (arriscado)"
+      restoreEtcWarn: "Apenas arquivos /etc permitidos. Pode afetar o sistema."
+      modeSafe: "modo seguro: segredos excluídos"
+      folder: "pasta"
+      footer: "Nada roda sozinho: backup só ao tocar. Os arquivos ficam no armazenamento privado (não em Downloads). Use «enviar» para exportar."
+    }
+    zh {
+      title: "设置备份"
+      heading: "Linux 设置"
+      sub: "你调好的东西：配置、小组件、样式、布局"
+      backups: "备份"
+      last: "最近"
+      used: "已占"
+      free: f => "剩余 ${f}"
+      create: "创建备份"
+      modeNew: "新文件存到 Download/sysbackups"
+      modeEtc: "连同 /etc：字体和语言"
+      etc: "连同 /etc：字体和语言"
+      starting: "启动中…"
+      phaseCreate: "正在备份"
+      phaseRestore: "正在恢复：先保存当前的"
+      phaseVerify: "正在检查归档"
+      phaseWidgets: "正在检查小组件"
+      phasePrune: "正在删除旧备份"
+      phaseDelete: "正在删除备份"
+      kindCreate: "备份"
+      kindRestore: "恢复"
+      kindVerify: "归档检查"
+      kindWidgets: "小组件检查"
+      kindPrune: "清理"
+      kindDelete: "删除"
+      kindJob: "任务"
+      windowNote: "可以关闭这个窗口：任务会继续，并自己结束。"
+      doneCreate: n => "已创建 ${n}"
+      doneRestore: n => "已从 ${n} 恢复"
+      doneVerify: n => "归档没问题：${n}"
+      doneWidgets: (all, bad, warn) => "小组件：${all}" + (bad == 0 ? "，全部能编译" : "，坏的：${bad}") + (warn > 0 ? "，有提示：${warn}" : "")
+      donePrune: (del, left) => del == 0 ? "没东西可清，剩下：${left}" : "已删：${del}，剩下：${left}"
+      doneDelete: n => "已删除 ${n}"
+      interrupted: "任务被中断了"
+      failed: "没成功"
+      details: "详情："
+      done: "：完成"
+      error: "：出错"
+      refresh: "刷新"
+      reading: "正在读取文件夹…"
+      noBackups: "还没有备份"
+      noBackupsHint: "点「创建备份」后就会出现第一个。"
+      auto: "自动"
+      widgetsCount: k => "小组件：${k}"
+      restore: "恢复"
+      verify: "检查"
+      share: "发送"
+      confirmRestore: "用这个备份替换当前的设置？替换前会先把当前的存成「before-restore」备份。"
+      confirmRestoreEtc: " 里面有 /etc。系统配置（/etc）默认不会恢复。只有在理解风险后才开启下面的 /etc 开关。"
+      confirmDelete: "删除这个备份？归档和检查结果都会消失，找不回来。"
+      yesRestore: "好，恢复"
+      yesDelete: "好，删除"
+      cancel: "取消"
+      keepNewest: "保留最新的"
+      pruneNote: "其余的会连同检查结果一起删除。删掉的备份找不回来。"
+      delete: "删除"
+      checkWidgets: "检查小组件"
+      cleanUp: "清理"
+      restoreEtc: "同时恢复 /etc（有风险）"
+      restoreEtcWarn: "只恢复允许列表中的 /etc 文件。可能影响系统。"
+      modeSafe: "安全模式：已排除密钥"
+      folder: "文件夹"
+      footer: "不会自己运行：只有点一下才备份。归档保存在私有存储中（不在 Downloads）。要发送请点「发送」。"
+    }
+  }
+
+  // sysbackup-ui запускает одну работу в фоне и пишет её ход в status.json; список бэкапов — отдельно.
+  source st = cmd("sysbackup-ui status") json every 2s
+  source bk = cmd("sysbackup-ui list") json every 15s
+  source now = clock every 1s
+  source jl = file("~/.cache/sysbackup-ui/job.log")
+
+  state ask = ""            // имя бэкапа, который спрашивают «вернуть?»
+  state del = ""            // имя бэкапа, который спрашивают «удалить?»
+  state pruneAsk = false
+  state keep = 5
+  state withEtc = false
+  state restoreEtc = false
+
+  let items = bk.items ?? []
+  let busy = st.running ?? false
+  let sub = alpha(foreground, 0.68)        // вторичный текст читается в любой теме, в отличие от muted
+  let tail = lines(jl ?? "")
+  let logTail = tail.drop(max(0, len(tail) - 5)).join("\n")
+
+  // слова, которые зависят от того, какая работа идёт
+  let kindName = st == null ? str.kindJob : st.kind == "create" ? str.kindCreate : st.kind == "restore" ? str.kindRestore : st.kind == "verify" ? str.kindVerify : st.kind == "widgets" ? str.kindWidgets : st.kind == "prune" ? str.kindPrune : st.kind == "delete" ? str.kindDelete : str.kindJob
+  let phaseText = st == null ? str.kindJob : st.stage == "starting" ? str.starting : st.kind == "create" ? str.phaseCreate : st.kind == "restore" ? str.phaseRestore : st.kind == "verify" ? str.phaseVerify : st.kind == "widgets" ? str.phaseWidgets : st.kind == "prune" ? str.phasePrune : st.kind == "delete" ? str.phaseDelete : st.phase
+  let jobLine = kindName + (st == null || st.name == "" ? "" : " · " + st.name)
+  let modeText = withEtc ? str.modeEtc : str.modeNew
+  let lastWhen = items[0] == null ? "—" : fmtAgo(items[0].epoch, now)
+  let doneText = st == null ? "" : st.ok ? (st.kind == "create" ? str.doneCreate(st.name) : st.kind == "restore" ? str.doneRestore(st.name) : st.kind == "verify" ? str.doneVerify(st.name) : st.kind == "widgets" ? str.doneWidgets(st.info.widgets ?? 0, st.info.bad ?? 0, st.info.warn ?? 0) : st.kind == "prune" ? str.donePrune(st.info.deleted ?? 0, st.info.left ?? 0) : st.kind == "delete" ? str.doneDelete(st.name) : "") : st.interrupted ? str.interrupted : str.failed
+
+  Column {
+    scroll: true
+    padding: [14, 0]
+    gap: 12
+    onPull: refresh()
+
+    // ---- что есть сейчас ----
+    Column {
+      gap: 10
+      padding: 14
+      background: surface
+      radius: 16 * corners
+
+      Column {
+        gap: 2
+        Text { text: str.heading; bold: true; fontSize: 19 }
+        Text { text: str.sub; style: small; color: sub }
+      }
+      Row {
+        gap: 12
+        Column {
+          gap: 1
+          weight: 1
+          Text { text: str.backups; style: label; color: sub }
+          Text { text: bk == null ? "…" : "${bk.count}"; fontSize: 22; bold: true }
+        }
+        Column {
+          gap: 1
+          weight: 1
+          Text { text: str.last; style: label; color: sub }
+          Text { text: lastWhen; fontSize: 22; bold: true }
+        }
+        Column {
+          gap: 1
+          weight: 1
+          Text { text: str.used; style: label; color: sub }
+          Text { text: bk == null ? "…" : fmtBytes(bk.total); fontSize: 22; bold: true }
+        }
+      }
+      Row {
+        gap: 6
+        Text { text: bk == null ? "…" : str.free(fmtBytes(bk.free)); style: small; color: sub }
+        Text { text: "·"; style: small; color: sub }
+        Text { text: "private: ~/.local/share/backupol/backups"; style: small; color: sub; font: mono; weight: 1; maxLines: 1 }
+      }
+    }
+
+    // ---- создать ----
+    if busy {
+      Column {
+        gap: 8
+        padding: 14
+        background: alpha(accent, 0.1)
+        border: 1
+        borderColor: alpha(accent, 0.5)
+        radius: 16 * corners
+
+        Row {
+          align: center
+          gap: 10
+          Column {
+            gap: 3
+            weight: 1
+            Text { text: phaseText; bold: true }
+            Text { text: jobLine + " · " + (st == null ? "" : fmtDuration(now - st.started)); style: small; color: sub }
+          }
+          Text { text: "…"; fontSize: 22; color: accent }
+        }
+        Text { text: str.windowNote; style: small; color: sub }
+      }
+    } else {
+      Column {
+        gap: 3
+        padding: [13, 14]
+        background: alpha(accent, 0.12)
+        border: 1
+        borderColor: alpha(accent, 0.5)
+        radius: 16 * corners
+        onTap: run(withEtc ? "sysbackup-ui start create --with-etc" : "sysbackup-ui start create")
+
+        Row {
+          align: center
+          gap: 10
+          Column {
+            gap: 2
+            weight: 1
+            Text { text: str.create; bold: true; fontSize: 18 }
+            Text { text: modeText + " · " + str.modeSafe; style: small; color: sub }
+          }
+          Text { text: "＋"; fontSize: 24; color: accent }
+        }
+      }
+      Column {
+        gap: 4
+        Row {
+          gap: 10
+          padding: [2, 4]
+          align: center
+          onTap: withEtc = !withEtc
+          Box {
+            width: 22
+            height: 22
+            radius: 6
+            border: 2
+            borderColor: withEtc ? accent : sub
+            background: withEtc ? accent : transparent
+            align: center
+            Text { text: withEtc ? "✓" : ""; bold: true; color: background; fontSize: 14 }
+          }
+          Text { text: str.etc; style: small; color: sub; weight: 1 }
+        }
+        if withEtc {
+          Text { text: str.restoreEtcWarn; style: small; color: yellow; padding: [0, 4] }
+        }
+      }
+    }
+
+    // ---- как кончилась последняя работа ----
+    if !busy && st != null && st.ended > 0 {
+      Column {
+        gap: 5
+        padding: 12
+        background: alpha(st.ok ? green : red, 0.14)
+        border: 1
+        borderColor: alpha(st.ok ? green : red, 0.5)
+        radius: 14 * corners
+
+        Row {
+          align: center
+          gap: 8
+          Text { text: st.ok ? "✓" : "✕"; bold: true; fontSize: 16; color: st.ok ? green : red }
+          Text { text: kindName + (st.ok ? str.done : str.error); bold: true; color: st.ok ? green : red; weight: 1 }
+          Text { text: fmtAgo(st.ended, now); style: small; color: sub }
+        }
+        if doneText != "" {
+          Text { text: doneText; style: small; maxLines: 4 }
+        }
+        if !st.ok && st.message != "" && !st.interrupted {
+          Text { text: str.details + st.message; font: mono; style: small; color: sub; maxLines: 3 }
+        }
+        if !st.ok && logTail != "" {
+          Text { text: logTail; font: mono; style: small; color: sub; maxLines: 6 }
+        }
+      }
+    }
+
+    // ---- список бэкапов ----
+    Row {
+      align: center
+      Text { text: str.backups; bold: true; fontSize: 16; weight: 1 }
+      Text { text: str.refresh; style: small; color: accent; onTap: refresh(); padding: [8, 4] }
+    }
+
+    if bk == null {
+      Text { text: str.reading; style: muted }
+    } else if len(items) == 0 {
+      Column {
+        gap: 3
+        padding: 14
+        background: surface
+        radius: 14 * corners
+        Text { text: str.noBackups }
+        Text { text: str.noBackupsHint; style: small; color: sub }
+      }
+    }
+
+    for b in items {
+      Column {
+        gap: 8
+        padding: 12
+        background: surface
+        radius: 14 * corners
+
+        Row {
+          align: center
+          gap: 6
+          Text { text: b.name; font: mono; style: small; weight: 1; maxLines: 1 }
+          if b.safety {
+            Text { text: str.auto; style: small; color: yellow; background: alpha(yellow, 0.16); padding: [7, 2]; radius: 6 * corners }
+          }
+          if b.withEtc {
+            Text { text: "etc"; style: small; color: sub; background: alpha(foreground, 0.1); padding: [7, 2]; radius: 6 * corners }
+          }
+        }
+        Row {
+          gap: 12
+          Text { text: fmtTime(b.epoch, "d MMM, HH:mm"); style: small; color: sub }
+          Text { text: fmtBytes(b.size); style: small; color: sub }
+          Text { text: str.widgetsCount(b.widgets); style: small; color: sub }
+        }
+
+        if ask == b.name {
+          Column {
+            gap: 8
+            padding: 10
+            background: alpha(red, 0.12)
+            radius: 10 * corners
+
+            Text {
+              text: str.confirmRestore + (b.withEtc ? str.confirmRestoreEtc : "")
+              style: small
+              maxLines: 6
+            }
+            if b.withEtc {
+              Row {
+                gap: 10
+                padding: [2, 0]
+                align: center
+                onTap: restoreEtc = !restoreEtc
+                Box {
+                  width: 22
+                  height: 22
+                  radius: 6
+                  border: 2
+                  borderColor: restoreEtc ? red : sub
+                  background: restoreEtc ? red : transparent
+                  align: center
+                  Text { text: restoreEtc ? "✓" : ""; bold: true; color: background; fontSize: 14 }
+                }
+                Column {
+                  gap: 1
+                  weight: 1
+                  Text { text: str.restoreEtc; style: small; color: restoreEtc ? red : sub }
+                  Text { text: str.restoreEtcWarn; style: small; color: sub; maxLines: 3 }
+                }
+              }
+            }
+            Row {
+              gap: 14
+              Text { text: str.yesRestore; bold: true; color: red; padding: [8, 4]; onTap: { let n = b.name; let e = restoreEtc; ask = ""; restoreEtc = false; run(e ? "sysbackup-ui start restore ${sh(n)} --restore-etc" : "sysbackup-ui start restore ${sh(n)}") } }
+              Text { text: str.cancel; style: small; color: sub; padding: [8, 4]; onTap: { ask = ""; restoreEtc = false } }
+            }
+          }
+        } else if del == b.name {
+          Column {
+            gap: 8
+            padding: 10
+            background: alpha(red, 0.12)
+            radius: 10 * corners
+
+            Text { text: str.confirmDelete; style: small; maxLines: 4 }
+            Row {
+              gap: 14
+              Text { text: str.yesDelete; bold: true; color: red; padding: [8, 4]; onTap: { del = ""; run("sysbackup-ui start delete ${sh(b.name)}") } }
+              Text { text: str.cancel; style: small; color: sub; padding: [8, 4]; onTap: del = "" }
+            }
+          }
+        } else {
+          Flow {
+            gap: 10
+            Text { text: str.restore; style: small; bold: true; color: accent; padding: [8, 4]; onTap: if !busy { del = ""; restoreEtc = false; ask = b.name } }
+            Text { text: str.verify; style: small; color: sub; padding: [8, 4]; onTap: if !busy { run("sysbackup-ui start verify ${sh(b.name)}") } }
+            Text { text: str.share; style: small; color: sub; padding: [8, 4]; onTap: if !busy { run("sysbackup export ${sh(b.name)}") } }
+            Text { text: str.delete; style: small; color: red; padding: [8, 4]; onTap: if !busy { ask = ""; del = b.name } }
+          }
+        }
+      }
+    }
+
+    // ---- чистка ----
+    if pruneAsk {
+      Column {
+        gap: 9
+        padding: 12
+        background: alpha(red, 0.12)
+        radius: 14 * corners
+
+        Row {
+          align: center
+          gap: 8
+          Text { text: str.keepNewest; style: small; color: sub; weight: 1 }
+          Text { text: "−"; bold: true; fontSize: 18; padding: [8, 4]; color: accent; onTap: keep = max(1, keep - 1) }
+          Text { text: "${keep}"; bold: true; fontSize: 18; width: 28; align: center }
+          Text { text: "＋"; bold: true; fontSize: 16; padding: [8, 4]; color: accent; onTap: keep = keep + 1 }
+        }
+        Text { text: str.pruneNote; style: small; color: sub }
+        Row {
+          gap: 14
+          Text { text: str.delete; bold: true; color: red; padding: [8, 4]; onTap: { pruneAsk = false; run("sysbackup-ui start prune ${int(keep)}") } }
+          Text { text: str.cancel; style: small; color: sub; padding: [8, 4]; onTap: pruneAsk = false }
+        }
+      }
+    }
+
+    Row {
+      gap: 10
+      padding: [2, 2]
+      Text { text: str.checkWidgets; style: small; color: sub; padding: [8, 4]; onTap: if !busy { run("sysbackup-ui start widgets") } }
+      Text { text: str.cleanUp; style: small; color: sub; padding: [8, 4]; onTap: if !busy { pruneAsk = !pruneAsk } }
+      Text { text: str.folder; style: small; color: sub; padding: [8, 4]; onTap: run("omarchy-files ~/.local/share/backupol/backups") }
+    }
+
+    Text {
+      text: str.footer
+      style: small
+      color: sub
+    }
+  }
+}
