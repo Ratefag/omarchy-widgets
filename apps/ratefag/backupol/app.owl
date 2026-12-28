@@ -5,7 +5,7 @@ app "Backupol" {
   meta {
     owl: 17
     description: "Backupol: secure local backup and restore of Linux settings, with private storage and path checks"
-    version: "2.4"
+    version: "2.5"
     license: "MIT"
     category: "system"
   }
@@ -491,7 +491,7 @@ app "Backupol" {
     L=~/.local/lib/backupol
     B=~/.local/bin
     V=~/.cache/backupol.version
-    if [ "$(cat "$V" 2>/dev/null)" != "2.4+2.1" ]; then
+    if [ "$(cat "$V" 2>/dev/null)" != "2.5+2.3" ]; then
       mkdir -p "$L" "$B"
       cat > "$L/sysbackup.new" <<'BACKUPOL_SYSBACKUP'
 #!/usr/bin/env bash
@@ -1272,11 +1272,10 @@ def copy_file_safe(src, dst):
     # dst parent must be safe
     parent = os.path.dirname(dst)
     ensure_dir_safe(parent)
-    # refuse if dst exists as symlink
+    # replace an existing file or symlink in place; os.replace() swaps the
+    # final path itself and never follows the symlink to write through it.
     try:
         st = os.lstat(dst)
-        if stat.S_ISLNK(st.st_mode):
-            raise RuntimeError(f'symlink at destination: {dst}')
         if stat.S_ISDIR(st.st_mode):
             # will be replaced by file? no - conflict should have been caught earlier
             raise RuntimeError(f'directory exists where file expected: {dst}')
@@ -1343,7 +1342,11 @@ for root, dirs, files in os.walk(stage, followlinks=False):
         # Ensure destination is inside target
         real_parent = os.path.realpath(os.path.dirname(dp))
         real_target = os.path.realpath(target)
-        if not (real_parent == real_target or real_parent.startswith(real_target + os.sep)):
+        try:
+            inside_target = os.path.commonpath([real_parent, real_target]) == real_target
+        except ValueError:
+            inside_target = False
+        if not inside_target:
             raise RuntimeError(f'destination escapes target: {dp}')
         copy_file_safe(sp, dp)
 PYAPPLY
@@ -2377,7 +2380,7 @@ BACKUPOL_LAUNCHER
       mv -f "$L/sysbackup.new" "$L/sysbackup"
       mv -f "$L/sysbackup-ui.new" "$L/sysbackup-ui"
       mv -f "$B/owl-backupol.new" "$B/owl-backupol"
-      echo "2.4+2.1" > "$V"
+      echo "2.5+2.3" > "$V"
     fi
     ~/.local/bin/owl-backupol status
   """) json every 2s
