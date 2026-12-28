@@ -9,7 +9,7 @@ widget "Prism Pocket" {
   meta {
     owl: 23
     description: "Prism Pocket: an emulator of pocket color games in a drawn console with touch controls"
-    version: "2.5.4"
+    version: "2.6.0"
     license: "MIT"
     category: "games"
   }
@@ -38,7 +38,7 @@ widget "Prism Pocket" {
 
   Box {
     Browser {
-      url: "https://ratefag.github.io/prism-pocket/?v=17"
+      url: "https://ratefag.github.io/prism-pocket/?v=19"
       js: true
       onNavigate: pageUrl = value
     }
